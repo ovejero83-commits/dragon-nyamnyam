@@ -8,8 +8,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#151c45">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="claude:search" content="픽셀아트 용 100마리 중 내 용을 골라, 작은 용을 잡아먹으며 몸을 길게 키우는 태블릿용 어린이 게임. 큰 용에게 물리면 몸이 짧아지고 다 없어지면 끝난다. 짙은 남색 체크무늬 밤하늘 위를 알록달록한 픽셀 용들이 도망다니는 지렁이·뱀 게임 스타일의 아케이드.">
 <style>
 /* Galmuri font (c) Lee Minseo, SIL Open Font License 1.1 */
@@ -33,6 +33,9 @@ h1{margin:0;font-size:clamp(32px,6vw,50px);line-height:1.05;color:var(--acc);tex
 .card.sel{border-color:var(--acc);background:#3a3f86}
 #bar{display:flex;align-items:center;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#0e1433;border-top:4px solid var(--line);flex-wrap:wrap}
 #bar canvas{width:132px;height:96px;flex:none;image-rendering:pixelated}
+.diff{display:flex;gap:6px;align-items:center;font-size:18px}
+.diff button{min-height:48px;padding:6px 14px;font-size:20px;background:#3a4380;color:#fff}
+.diff button.on{background:var(--acc);color:#2a1600}
 #selName{flex:1;font-size:22px;min-width:140px}
 #selName small{display:block;font-size:14px;color:#8f9bd6}
 .btns{display:flex;gap:10px;flex-wrap:wrap}
@@ -80,6 +83,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="bar">
     <canvas id="selCv" width="264" height="192"></canvas>
     <div id="selName">용을 하나 눌러봐<small>모두 색과 모양이 달라요</small></div>
+    <div class="diff" id="diff">난이도 <button data-d="0">하</button><button data-d="1">중</button><button data-d="2">상</button></div>
     <div class="btns">
       <button class="alt" id="rerollBtn">새로 뽑기</button>
       <button id="startBtn" disabled>이 용으로 시작!</button>
@@ -339,6 +343,16 @@ function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=inne
 addEventListener('resize',resize);resize();
 
 const WORLD=4200, EAT=1.15;
+/* 난이도: 하(0) 중(1) 상(2) */
+const DIFFS=[
+ {brave:.25,sense:1,  focus:1,  flee:1,   chase:1,   turn:3.2,loss:.35,inv:2.2},
+ {brave:.5, sense:1.3,focus:.6, flee:1.15,chase:1,   turn:4.2,loss:.45,inv:1.6},
+ {brave:.8, sense:1.6,focus:.35,flee:1.3, chase:1.1, turn:5.2,loss:.55,inv:1.1}];
+let diff=0;try{diff=Math.min(2,+localStorage.getItem('dnyam.diff')||0)}catch(e){}
+const D=()=>DIFFS[diff];
+function setDiff(v){diff=v;try{localStorage.setItem('dnyam.diff',v)}catch(e){};document.querySelectorAll('#diff button').forEach(b=>b.classList.toggle('on',+b.dataset.d===v))}
+document.querySelectorAll('#diff button').forEach(b=>b.addEventListener('click',()=>setDiff(+b.dataset.d)));
+setDiff(diff);
 let me=null, all=[], cam={x:WORLD/2,y:WORLD/2,z:1}, crumbs=[], texts=[], stars=[], eaten=0, maxLen=0, hintT=0, time=0;
 const wingOf=len=>Math.min(4.2,1.3+len*.045);
 const thickOf=len=>22+Math.sqrt(len)*5.5;
@@ -348,7 +362,7 @@ const canEat=(a,b)=>(a.isMe&&FX.star>0)?true:(b.isMe&&FX.star>0)?false:bigger(a,
 function spawnItem(){const k=pickItem();items.push({k,x:150+Math.random()*(WORLD-300),y:150+Math.random()*(WORLD-300),dir:Math.random()*TAU,v:Math.random()*4|0,ph:Math.random()*TAU})}
 
 function mkDragon(d,x,y,len,isMe){
-  const ang=Math.random()*TAU, o={d,x,y,ang,isMe,alive:true,segs:[],pend:0,growT:0,cool:0,inv:0,wa:ang,wt:0,brave:Math.random()<.25,spd:0};
+  const ang=Math.random()*TAU, o={d,x,y,ang,isMe,alive:true,segs:[],pend:0,growT:0,cool:0,inv:0,wa:ang,wt:0,brave:Math.random()<D().brave,spd:0};
   o.len=len;o.th=thickOf(len);
   const gap=o.th*.5;
   for(let i=1;i<=len;i++)o.segs.push([x-Math.cos(ang)*gap*i,y-Math.sin(ang)*gap*i]);
@@ -386,21 +400,21 @@ addEventListener('keyup',e=>{keys[e.key]=false});
 function turnTo(o,want,rate,dt){let d=want-o.ang;d=Math.atan2(Math.sin(d),Math.cos(d));const m=rate*dt;o.ang+=Math.max(-m,Math.min(m,d))}
 
 function think(a,dt){
-  const sense=330+a.len*5;let fx=0,fy=0,th=0,prey=null,pd=1e9;
+  const sense=(330+a.len*5)*D().sense;let fx=0,fy=0,th=0,prey=null,pd=1e9;
   for(const b of all){
     if(b===a||!b.alive)continue;
     const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(d2>sense*sense)continue;
     const d=Math.sqrt(d2)||1;
     if(canEat(b,a)){const w=1-d/sense;fx-=dx/d*w;fy-=dy/d*w;th+=w}
-    else if(a.brave&&a.cool<=0&&bigger(a,b)&&d<pd){pd=d;prey=b}
+    else if(a.brave&&a.cool<=0&&bigger(a,b)&&(b.isMe?d*D().focus:d)<pd){pd=b.isMe?d*D().focus:d;prey=b}
   }
   const m=320;let wx=0,wy=0;
   if(a.x<m)wx+=(m-a.x)/m;if(a.x>WORLD-m)wx-=(a.x-WORLD+m)/m;if(a.y<m)wy+=(m-a.y)/m;if(a.y>WORLD-m)wy-=(a.y-WORLD+m)/m;
   const base=150*Math.pow(a.th/39,.4);let want,sp;
-  if(th>.04){want=Math.atan2(fy+wy*1.5,fx+wx*1.5);sp=base*1.05}
-  else if(prey){want=Math.atan2(prey.y-a.y,prey.x-a.x);sp=prey.isMe?200*Math.pow(me.th/39,.5):base*.85}
+  if(th>.04){want=Math.atan2(fy+wy*1.5,fx+wx*1.5);sp=base*1.05*D().flee}
+  else if(prey){want=Math.atan2(prey.y-a.y,prey.x-a.x);sp=prey.isMe?200*Math.pow(me.th/39,.5)*D().chase:base*.85}
   else{a.wt-=dt;if(a.wt<=0){a.wt=1+Math.random()*2.5;a.wa=a.ang+(Math.random()-.5)*2.6}want=(wx||wy)?Math.atan2(wy,wx):a.wa;sp=base*.5}
-  turnTo(a,want,3.2,dt);a.spd+=(sp-a.spd)*Math.min(1,dt*2);
+  turnTo(a,want,prey&&prey.isMe?D().turn:3.2,dt);a.spd+=(sp-a.spd)*Math.min(1,dt*2);
 }
 
 function step(o,dt){
@@ -445,12 +459,12 @@ function eat(a,b){
   if(!all.some(o=>o.alive&&!o.isMe))end(true);
 }
 function bite(a){
-  const lost=Math.max(2,Math.ceil(me.len*.35));
+  const lost=Math.max(2,Math.ceil(me.len*D().loss));
   const gone=me.segs.splice(Math.max(0,me.len-lost));
   crumbsAt(gone.length?gone:[[me.x,me.y]],me.d.c,16);
   me.len=me.segs.length;me.pend=0;
   a.pend+=Math.ceil(lost*.5);a.cool=2.5;a.ang+=Math.PI*.8;
-  me.inv=2.2;sfx.hurt();say(me.x,me.y-me.th,'아야!','#ff4d5e');
+  me.inv=D().inv;sfx.hurt();say(me.x,me.y-me.th,'아야!','#ff4d5e');
   try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch(e){}
   if(me.len<1){me.alive=false;crumbsAt([[me.x,me.y]],me.d.c,24);end(false)}
   updHud();
@@ -579,14 +593,15 @@ function show(id){['#pick','#pauseM','#overM'].forEach(s=>$(s).classList.toggle(
 function start(){if(!selected)return;initAudio();newGame();show(null);$('#hud').classList.add('on');state='play'}
 function pause(){if(state!=='play')return;state='pause';ptr.down=false;show('#pauseM')}
 function toPick(){state='pick';$('#hud').classList.remove('on');$('#hint').classList.remove('on');show('#pick')}
-let best=0;try{best=+localStorage.getItem('dnyam.best')||0}catch(e){}
+const DN=['하','중','상'];let best=0;const loadBest=()=>{try{best=+localStorage.getItem('dnyam.best'+(diff?diff:''))||0}catch(e){best=0}};loadBest();
 function end(win){
   state='ending';$('#hint').classList.remove('on');
   setTimeout(()=>{
     state='over';
     if(win){sfx.win();$('#overT').textContent='드래곤 왕 등극!'}else{sfx.lose();$('#overT').textContent='앗, 다 먹혔어!'}
-    $('#overP').textContent=`먹은 용 ${eaten}마리 · 가장 길 때 ${maxLen}칸`;
-    if(eaten>best){best=eaten;try{localStorage.setItem('dnyam.best',best)}catch(e){};$('#bestP').textContent='새 기록이에요!'}
+    $('#overP').textContent=`난이도 ${DN[diff]} · 먹은 용 ${eaten}마리 · 가장 길 때 ${maxLen}칸`;
+    loadBest();
+    if(eaten>best){best=eaten;try{localStorage.setItem('dnyam.best'+(diff?diff:''),best)}catch(e){};$('#bestP').textContent='새 기록이에요!'}
     else $('#bestP').textContent=`최고 기록: ${best}마리`;
     show('#overM');
   },win?600:1100);
