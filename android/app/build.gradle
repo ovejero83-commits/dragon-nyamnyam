@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+
+android {
+    namespace 'com.dragonnyamnyam.game'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.dragonnyamnyam.game'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+    signingConfigs {
+        release {
+            // keystore.properties (git에 올리지 않음) 에서 읽음
+            def f = rootProject.file('keystore.properties')
+            if (f.exists()) {
+                def p = new Properties(); f.withInputStream { p.load(it) }
+                storeFile file(p['storeFile']); storePassword p['storePassword']
+                keyAlias p['keyAlias']; keyPassword p['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (rootProject.file('keystore.properties').exists()) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
